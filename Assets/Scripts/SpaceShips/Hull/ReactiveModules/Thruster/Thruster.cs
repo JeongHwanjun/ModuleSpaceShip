@@ -9,6 +9,7 @@ public class Thruster : ColliderReactiveModule
     [SerializeField] private string def;
     protected override string DefName => def;
     protected ThrusterThing thrusterThing => (ThrusterThing)colliderReactiveModuleThing;
+    public float MaxThrust => thrusterThing.thrust;
     public Vector2 localPosition => transform.localPosition;
     public Vector2 localForceDirection
     {
@@ -64,7 +65,7 @@ public class Thruster : ColliderReactiveModule
         //RefreshTargetsByOverlap();
 
         Vector2 worldPosition = transform.position;
-        Vector2 worldForce = -transform.up * thrusterThing.thrust * throttle;
+        Vector2 worldForce = -transform.up * MaxThrust * throttle;
 
         shipRigid.AddForceAtPosition(worldForce, worldPosition, ForceMode2D.Force);
 

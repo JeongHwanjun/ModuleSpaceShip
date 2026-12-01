@@ -178,7 +178,7 @@ public abstract class Ship : MonoBehaviour
         // 1. 분리 진행
         OnModuleDetachedByDestroy(oldModule.gameObject, null);
         // oldModule.OnDetached(false);
-        OnModuleDetached(oldModule);
+        if (oldModule.GetShip() == this) OnModuleDetached(oldModule);
     }
 
     public void OnModuleAttached(Module newModule)
@@ -215,7 +215,7 @@ public abstract class Ship : MonoBehaviour
         rigid.centerOfMass = (newM > 0f) ? ((M * c - m * r) / newM) : Vector3.zero;
         Debug.Log($"[Ship] COM : {rigid.centerOfMass}");
 
-        RefreshShip();
+        RefreshShip(oldModule);
     }
 
     public void OnShipDestroyed()
@@ -290,7 +290,7 @@ public abstract class Ship : MonoBehaviour
         currentTurnIntent = torque;
     }
 
-    private void RefreshShip()
+    private void RefreshShip(Module detachedModule = null)
     {
         // 함선 정보 갱신
         // 1. 모듈 콜라이더 갱신
@@ -299,7 +299,7 @@ public abstract class Ship : MonoBehaviour
 
         foreach (var module in modules)
         {
-            if (module == null) continue;
+            if (module == null || module == detachedModule) continue;
 
             var cols = module.GetComponentsInChildren<Collider2D>();
             foreach (var col in cols)
@@ -312,10 +312,16 @@ public abstract class Ship : MonoBehaviour
         // 2. 추진기 정보 갱신
         thrusters.Clear();
         GetComponentsInChildren(thrusters);
+        // OnModuleDetached는 모듈이 함선 계층에서 빠지기 전에 호출된다.
+        if (detachedModule is Thruster detachedThruster)
+        {
+            thrusters.Remove(detachedThruster);
+            detachedThruster.SetThrusterFlameVisibility(0f);
+        }
         foreach(Thruster thruster in thrusters) thruster.MarkTargetsDirty(); // 목표 모듈 최신화 필요성 표시
         thrusterCalculator.Rebuild(
             thrusters,
-            rigid.centerOfMass,
+            rigid,
             moveWeight: 1f,
             turnWeight: 1f
         );
@@ -352,8 +358,11 @@ public abstract class Ship : MonoBehaviour
         }
         foreach (var command in commands)
         {
+            if (IsDestroyed) break;
+            if (!command.thruster || !command.thruster.transform.IsChildOf(transform)) continue;
             command.thruster.Ignite(rigid, command.throttle);
-            command.thruster.SetThrusterFlameVisibility(command.throttle);
+            if (!IsDestroyed && command.thruster && command.thruster.transform.IsChildOf(transform))
+                command.thruster.SetThrusterFlameVisibility(command.throttle);
         }
     }
 
